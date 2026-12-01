@@ -623,13 +623,13 @@ const prHTML=n=>`<div class="pw"><span class="n">${n}/5</span><div class="prog">
 function aTask(){
   if(!TF.m||!S.tm.months[TF.m])TF.m=latestM();
   const o=oth();
-  return `<div class="pagehead" style="margin-bottom:12px"><h1>Tareas de <select id="tm" class="hsel" aria-label="Mes">${monthKeys().reverse().map(k=>`<option value="${k}" ${k===TF.m?'selected':''}>${plabel(k)}</option>`).join('')}</select></h1></div>
+  return `<div class="pagehead" style="margin-bottom:12px"><h1>Tareas de <select id="tm" class="hsel" aria-label="Mes">${monthKeys().reverse().map(k=>`<option value="${k}" ${k===TF.m?'selected':''}>${plabel(k)}</option>`).join('')}</select></h1>
+  <div class="actions"><button class="btn" data-act="newmonth">Comenzar ${plabel(nextMonth(latestM()))}</button><button class="btn" data-act="thist">Historial</button></div></div>
   <div class="card" id="tcard"><div class="toolbar tight"><input class="inp" id="tq" type="search" placeholder="Buscar empresa o CUIT…" style="width:190px" value="${esc(TF.q)}">
   <select id="tw"><option value="all">Todas</option><option value="${me()}">Solo mías (${OWN[me()]})</option><option value="${o}">Solo de ${OWN[o]}</option></select>
   <label style="margin:0;display:flex;gap:6px;align-items:center;font-weight:500;font-size:13px"><input type="checkbox" id="tp"> Con pendientes</label>
   <span class="count" id="tc"></span>
-  ${isLatest()?'<button class="btn sm" data-act="tvenc">Editar vencimientos</button>':''}<button class="btn sm" data-act="thist">Historial</button><button class="btn sm" data-act="newmonth">+ Nuevo mes</button>
-  ${roMonth()?'<span class="chip empty plain">Mes cerrado · solo lectura</span>':`${TMODE?`<span class="chip draft plain">Editando tareas de ${OWN[o]}</span>`:''}<button class="btn sm ${TMODE?'danger':''}" data-act="tmode">${TMODE?`✓ Listo, bloquear tareas de ${OWN[o]}`:`✎ Modificar estado de tareas de ${OWN[o]}`}</button>`}</div>
+  ${isLatest()?'<button class="btn sm" data-act="tvenc">Editar vencimientos</button>':''}  ${roMonth()?'<span class="chip empty plain">Mes cerrado · solo lectura</span>':`${TMODE?`<span class="chip draft plain">Editando tareas de ${OWN[o]}</span>`:''}<button class="btn sm ${TMODE?'danger':''}" data-act="tmode">${TMODE?`✓ Listo, bloquear tareas de ${OWN[o]}`:`✎ Modificar estado de tareas de ${OWN[o]}`}</button>`}</div>
   <div class="gridwrap tmwrap"><table class="grid tm"><thead id="th"></thead><tbody id="tb"></tbody></table></div></div>`;
 }
 function tRows(){
@@ -666,7 +666,7 @@ function tMount(){
 function ventModal(k,isNew){
   const v=(S.tm.months[k]&&S.tm.months[k].venc)||{};
   const row=g=>`<tr><td><b>${GL[g]}</b></td>${['f931','sicore'].map(t=>`<td><input class="inp" type="date" data-v="${t}-${g}" value="${(v[t]||{})[g]||''}" style="width:100%"></td>`).join('')}</tr>`;
-  modal(`<h2>${isNew?`Nuevo mes: ${plabel(k)}`:`Vencimientos de ${plabel(k)}`}</h2>${isNew?'<p class="muted small">Cargá los vencimientos por terminación de CUIT. Las tareas arrancan sin marcar.</p>':''}
+  modal(`<h2>${isNew?`Comenzar ${plabel(k)}`:`Vencimientos de ${plabel(k)}`}</h2>${isNew?'<p class="muted small">Cargá los vencimientos por terminación de CUIT. Las tareas arrancan sin marcar.</p>':''}
   <table class="t vt"><thead><tr><th></th><th>F931</th><th>SICORE</th></tr></thead><tbody>${['a','b','c'].map(row).join('')}</tbody></table>
   <div class="mact"><button class="btn" data-act="closem">Cancelar</button><button class="btn primary" data-act="vsave" data-k="${k}" data-new="${isNew?1:''}">${isNew?'Agregar vencimientos':'Guardar'}</button></div>`);
 }
