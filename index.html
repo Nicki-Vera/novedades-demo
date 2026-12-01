@@ -178,8 +178,8 @@ table.t tr.unread td{font-weight:600}
 /* task manager */
 .dot{display:inline-block;width:11px;height:11px;border-radius:3px;margin:0 4px 0 10px;vertical-align:-1px}
 .dot.g{background:#15a34a}.dot.y{background:#fcd116}
-table.tm td.tk{border:1px solid #cfd9d3;width:112px}
-.tkb{display:block;width:100%;height:44px;border:0;background:#fff;color:#fff;font-size:22px;font-weight:800;cursor:pointer;padding:0}
+table.tm td.tk{border:1px solid #cfd9d3;width:92px}
+.tkb{display:block;width:100%;height:25px;border:0;background:#fff;color:#fff;font-size:15px;line-height:1;font-weight:800;cursor:pointer;padding:0}
 .tkb:hover{background:var(--g100)}
 .tkb.on.gonzalo{background:#15a34a}.tkb.on.gonzalo:hover{background:#118a3e}
 .tkb.on.anibal{background:#fcd116;color:#5a4600}.tkb.on.anibal:hover{background:#e8bf06}
@@ -194,6 +194,26 @@ table.tm td.cn small{float:right;color:var(--muted);font-size:11px;margin-left:1
 table.tm td.pr{min-width:110px}
 table.tm td.pr .n{font-size:12px;color:var(--muted)}
 table.tm th small{font-weight:400;opacity:.75;display:block}
+.toolbar.tight{padding:7px 12px;gap:8px}
+.toolbar.tight .count{margin-left:auto}
+.toolbar.tight .inp,.toolbar.tight select{padding:5px 8px;font-size:13px}
+.toolbar.tight #tq{width:150px!important}
+table.tm td.cu{width:118px}
+table.tm{font-size:13px}
+table.tm th{padding:5px 10px;font-size:12.5px}
+table.tm th small{display:inline;margin-left:6px}
+table.tm td.t{padding:1px 10px;line-height:1.2}
+table.tm td.cn{min-width:210px}
+table.tm td.cn a{color:var(--ink);text-decoration:none}
+table.tm td.cn a:hover{text-decoration:underline}
+table.tm td.cu{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pw{display:flex;align-items:center;gap:8px}.pw .prog{width:56px;height:5px}
+.dd{font-size:11px;font-weight:600;color:#7a8a82}.dd.late{color:#c0392b}
+.tmtop{display:flex;gap:12px;flex-wrap:wrap;align-items:stretch;margin-bottom:12px}
+.tmtop .stat{padding:7px 14px}.tmtop .stat b{font-size:17px}
+.venc{padding:8px 12px;flex:1;min-width:380px}
+.venc .vh{display:flex;justify-content:space-between;align-items:center;margin-bottom:2px}
+table.vt th,table.vt td{padding:4px 10px;font-size:12.5px;white-space:nowrap}
 .ownlist{max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:10px}
 @media(max-width:860px){
   .login{grid-template-columns:1fr}.login-art{display:none}
@@ -236,6 +256,24 @@ function mkRows(legs,fill,off,partial){
     return r;
   });
 }
+function defVenc(k){
+  const[y,m]=k.split('-').map(Number),ny=m===12?y+1:y,nm=m===12?1:m+1,d=x=>`${ny}-${String(nm).padStart(2,'0')}-${String(x).padStart(2,'0')}`;
+  return{f931:{a:d(12),b:d(13),c:d(14)},sicore:{a:d(9),b:d(10),c:d(11)}};
+}
+function normTM(tm){
+  const CU={};CO.forEach(c=>CU[c.id]=c.cuit);
+  tm.companies.forEach(c=>{if(!c.cuit)c.cuit=CU[c.id]||('30-'+String((c.id*7919311+12345678)%90000000+10000000)+'-'+(c.id*3%10))});
+  if(!tm.months){
+    tm.months={};
+    ['2026-06','2026-07','2026-08','2026-09','2026-10','2026-11'].forEach(k=>{
+      let done;
+      if(k==='2026-11')done=tm.done;
+      else{done={};tm.companies.forEach(c=>{done[c.id]={};['liq','rec','sac','f931','sicore'].forEach(t=>done[c.id][t]=rnd()<.96)})}
+      tm.months[k]={done,venc:defVenc(k)};
+    });
+    tm.done=undefined;
+  }
+}
 function seedState(){
   const companies={};
   CO.forEach(c=>{
@@ -258,7 +296,7 @@ function seedState(){
   const owners={},done={};
   tmc.forEach(c=>{owners[c.id]=c.id===1||rnd()>.34?'gonzalo':'anibal';const p=rnd()*.7+.15;done[c.id]={};['liq','rec','sac','f931','sicore'].forEach(k=>done[c.id][k]=rnd()<p)});
   return{
-    tm:{companies:tmc,owners,done},
+    tm:(()=>{const t={companies:tmc,owners,done};normTM(t);return t})(),
     companies,mails,
     config:{contadorEmail:'contador@estudiovega.com.ar',from:'Novedades · Estudio Vega <no-reply@novedades.estudiovega.com.ar>',
       concepts:{he:{code:'0201',label:'Horas extra',unit:'horas'},aus:{code:'0301',label:'Ausencias',unit:'días'},vac:{code:'0401',label:'Vacaciones',unit:'días'}}},
@@ -267,7 +305,7 @@ function seedState(){
   };
 }
 let S;
-function load(){try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(!S||!S.companies)S=seedState();else if(!S.tm){const f=seedState();S.tm=f.tm;S.users=f.users;S.session=null}}
+function load(){try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(!S||!S.companies)S=seedState();else if(!S.tm){const f=seedState();S.tm=f.tm;S.users=f.users;S.session=null}else normTM(S.tm)}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 load();
 
@@ -555,58 +593,97 @@ function aCfg(){
 /* ============ Tareas (task manager) ============ */
 const TASKS=[['liq','Liquidación'],['rec','Recibos'],['sac','SAC'],['f931','F931'],['sicore','SICORE']];
 const OWN={gonzalo:'Gonzalo',anibal:'Aníbal'};
+const GL={a:'CUIT terminado en 0 1 2 3',b:'CUIT terminado en 4 5 6',c:'CUIT terminado en 7 8 9'};
 const me=()=>S.session.id,oth=()=>me()==='gonzalo'?'anibal':'gonzalo';
-let TMODE=false;const TF={q:'',who:'all',pend:false,sk:'name',sd:'asc'};
-const tdone=id=>TASKS.filter(t=>S.tm.done[id][t[0]]).length;
+const monthKeys=()=>Object.keys(S.tm.months).sort();
+const latestM=()=>monthKeys().pop();
+let TMODE=false;const TF={q:'',who:'all',pend:false,sk:'name',sd:'asc',m:null};
+const TD=()=>S.tm.months[TF.m].done;
+const TV=()=>S.tm.months[TF.m].venc||{};
+const tdone=id=>TASKS.filter(t=>TD()[id][t[0]]).length;
+const grp=c=>{const d=+c.cuit.slice(-1);return d<=3?'a':d<=6?'b':'c'};
+const pad2=n=>String(n).padStart(2,'0');
+const fd=s=>{if(!s)return '—';const[,m,d]=s.split('-');return `${+d}/${+m}`};
+const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())};
+const nextMonth=k=>{const[y,m]=k.split('-').map(Number);return m===12?`${y+1}-01`:`${y}-${pad2(m+1)}`};
+const isLatest=()=>TF.m===latestM();
+const roMonth=()=>!isLatest();
+function cellInner(c,k,done){
+  if(done)return '✓';
+  if((k==='f931'||k==='sicore')&&isLatest()){const v=(TV()[k]||{})[grp(c)];if(v)return `<span class="dd ${v<todayISO()?'late':''}" title="Vence ${fd(v)}">${fd(v)}</span>`}
+  return '';
+}
+const prHTML=n=>`<div class="pw"><span class="n">${n}/5</span><div class="prog"><i style="width:${n*20}%"></i></div></div>`;
 function aTask(){
+  if(!TF.m||!S.tm.months[TF.m])TF.m=latestM();
   const o=oth();
-  return `<div class="pagehead"><div><h1>Tareas del mes</h1><div class="muted">${plabel(CUR)} · Sos <b>${OWN[me()]}</b> <span title="Verde: empresas de Gonzalo"><i class="dot g"></i>Gonzalo</span><span title="Amarillo: empresas de Aníbal"><i class="dot y"></i>Aníbal</span></div></div>
-  <div class="actions"><button class="btn ${TMODE?'danger':''}" data-act="tmode">${TMODE?`✓ Listo, bloquear tareas de ${OWN[o]}`:`✎ Modificar estado de tareas de ${OWN[o]}`}</button></div></div>
-  ${TMODE?`<div class="banner warn"><span>⚠ Estás modificando las tareas de <b>${OWN[o]}</b>. Los cambios quedan guardados a su nombre.</span></div>`:''}
-  <div class="stats" id="tstats"></div>
-  <div class="card"><div class="toolbar"><input class="inp" id="tq" type="search" placeholder="Buscar empresa…" style="width:230px" value="${esc(TF.q)}">
-  <select id="tw"><option value="all">Todas las empresas</option><option value="${me()}">Solo las mías (${OWN[me()]})</option><option value="${o}">Solo de ${OWN[o]}</option></select>
-  <label style="margin:0;display:flex;gap:6px;align-items:center;font-weight:500"><input type="checkbox" id="tp"> Solo con tareas pendientes</label><span class="count" id="tc"></span></div>
-  <div class="gridwrap" style="max-height:70vh"><table class="grid tm"><thead id="th"></thead><tbody id="tb"></tbody></table></div></div>`;
+  return `<div class="pagehead" style="margin-bottom:10px"><div><h1 style="font-size:21px">Tareas de ${plabel(TF.m)}</h1><div class="muted small">Sos <b>${OWN[me()]}</b> <span title="Verde: empresas de Gonzalo"><i class="dot g"></i>Gonzalo</span><span title="Amarillo: empresas de Aníbal"><i class="dot y"></i>Aníbal</span></div></div></div>
+  <div class="tmtop"><div class="stats" id="tstats" style="margin:0"></div><div class="card venc" id="tvenc"></div></div>
+  <div class="card" id="tcard"><div class="toolbar tight"><input class="inp" id="tq" type="search" placeholder="Buscar empresa o CUIT…" style="width:190px" value="${esc(TF.q)}">
+  <select id="tw"><option value="all">Todas</option><option value="${me()}">Solo mías (${OWN[me()]})</option><option value="${o}">Solo de ${OWN[o]}</option></select>
+  <label style="margin:0;display:flex;gap:6px;align-items:center;font-weight:500;font-size:13px"><input type="checkbox" id="tp"> Con pendientes</label>
+  <select id="tm" title="Historial: últimos 6 meses">${monthKeys().reverse().map(k=>`<option value="${k}" ${k===TF.m?'selected':''}>${plabel(k)}${k===latestM()?' (actual)':''}</option>`).join('')}</select>
+  <span class="count" id="tc"></span>
+  <button class="btn sm" data-act="thist">Historial</button><button class="btn sm" data-act="newmonth">+ Nuevo mes</button>
+  ${roMonth()?'<span class="chip empty plain">Mes cerrado · solo lectura</span>':`${TMODE?`<span class="chip draft plain">Editando tareas de ${OWN[o]}</span>`:''}<button class="btn sm ${TMODE?'danger':''}" data-act="tmode">${TMODE?`✓ Listo, bloquear tareas de ${OWN[o]}`:`✎ Modificar estado de tareas de ${OWN[o]}`}</button>`}</div>
+  <div class="gridwrap" style="max-height:calc(100vh - 124px)"><table class="grid tm"><thead id="th"></thead><tbody id="tb"></tbody></table></div></div>`;
 }
 function tRows(){
   const q=TF.q.toLowerCase();
-  let r=S.tm.companies.filter(c=>(!q||c.name.toLowerCase().includes(q))&&(TF.who==='all'||S.tm.owners[c.id]===TF.who)&&(!TF.pend||tdone(c.id)<5));
+  let r=S.tm.companies.filter(c=>(!q||c.name.toLowerCase().includes(q)||c.cuit.includes(q))&&(TF.who==='all'||S.tm.owners[c.id]===TF.who)&&(!TF.pend||tdone(c.id)<5));
   const d=TF.sd==='asc'?1:-1;
   r.sort((a,b)=>(TF.sk==='prog'?tdone(a.id)-tdone(b.id)||a.name.localeCompare(b.name,'es'):a.name.localeCompare(b.name,'es'))*d);
   return r;
 }
 function tHead(){
-  const cnt=k=>S.tm.companies.filter(c=>S.tm.done[c.id][k]).length,n=S.tm.companies.length;
+  const cnt=k=>S.tm.companies.filter(c=>TD()[c.id][k]).length,n=S.tm.companies.length;
   const ar=k=>TF.sk===k?TF.sd:'';
-  $('#th').innerHTML=`<tr><th class="s ${ar('name')}" data-s="name">Empresa</th>${TASKS.map(([k,l])=>`<th class="c">${l}<small>${cnt(k)}/${n}</small></th>`).join('')}<th class="s ${ar('prog')}" data-s="prog">Avance</th></tr>`;
+  $('#th').innerHTML=`<tr><th class="s ${ar('name')}" data-s="name">Empresa</th><th>CUIT</th>${TASKS.map(([k,l])=>`<th class="c">${l}<small>${cnt(k)}/${n}</small></th>`).join('')}<th class="s ${ar('prog')}" data-s="prog">Avance</th></tr>`;
 }
 function tBody(){
-  const rows=tRows();
-  $('#tb').innerHTML=rows.map(c=>{const o=S.tm.owners[c.id],d=S.tm.done[c.id],n=tdone(c.id);
-    return `<tr data-id="${c.id}"><td class="t cn ${o}"><small>${OWN[o]}</small>${esc(c.name)}</td>${TASKS.map(([k,l])=>`<td class="tk"><button class="tkb ${d[k]?'on '+o:''} ${o!==me()&&!TMODE?'lock':''}" data-act="tk" data-id="${c.id}" data-t="${k}" aria-pressed="${!!d[k]}" aria-label="${esc(c.name)} · ${l}">${d[k]?'✓':''}</button></td>`).join('')}<td class="t pr"><span class="n">${n}/5</span><div class="prog"><i style="width:${n*20}%"></i></div></td></tr>`}).join('')||'<tr><td class="t muted" colspan="7" style="text-align:center;padding:30px">Ninguna empresa coincide.</td></tr>';
-  $('#tc').textContent=`${rows.length} de ${S.tm.companies.length} empresas`;
+  const rows=tRows(),d=TD();
+  $('#tb').innerHTML=rows.map(c=>{const o=S.tm.owners[c.id],n=tdone(c.id),lock=roMonth()||(o!==me()&&!TMODE);
+    return `<tr data-id="${c.id}"><td class="t cn ${o}"><small>${OWN[o]}</small><a href="#" data-act="cohist" data-id="${c.id}">${esc(c.name)}</a></td><td class="t cu">${c.cuit}</td>${TASKS.map(([k,l])=>`<td class="tk"><button class="tkb ${d[c.id][k]?'on '+o:''} ${lock?'lock':''}" data-act="tk" data-id="${c.id}" data-t="${k}" aria-pressed="${!!d[c.id][k]}" aria-label="${esc(c.name)} · ${l}">${cellInner(c,k,d[c.id][k])}</button></td>`).join('')}<td class="t pr">${prHTML(n)}</td></tr>`}).join('')||'<tr><td class="t muted" colspan="8" style="text-align:center;padding:30px">Ninguna empresa coincide.</td></tr>';
+  $('#tc').textContent=`${rows.length}/${S.tm.companies.length}`;
+}
+function mstat(k){
+  const d=S.tm.months[k].done,cs=S.tm.companies,full=id=>TASKS.every(t=>d[id][t[0]]);
+  const by=o=>{const l=cs.filter(c=>S.tm.owners[c.id]===o);return `${l.filter(c=>full(c.id)).length}/${l.length}`};
+  return{tot:cs.reduce((s,c)=>s+TASKS.filter(t=>d[c.id][t[0]]).length,0),full:cs.filter(c=>full(c.id)).length,g:by('gonzalo'),a:by('anibal'),n:cs.length};
 }
 function tStats(){
-  const cs=S.tm.companies,tot=cs.reduce((s,c)=>s+tdone(c.id),0),full=id=>tdone(id)===5;
-  const by=k=>{const l=cs.filter(c=>S.tm.owners[c.id]===k);return `${l.filter(c=>full(c.id)).length} / ${l.length}`};
-  $('#tstats').innerHTML=`<div class="stat" style="min-width:240px"><b>${tot} / ${cs.length*5} <span>tareas hechas</span></b><div class="prog" style="margin-top:6px"><i style="width:${Math.round(tot/(cs.length*5)*100)}%"></i></div></div>
-  <div class="stat"><b>${cs.filter(c=>full(c.id)).length} / ${cs.length}</b><span>Empresas 100% terminadas</span></div>
-  <div class="stat"><b><i class="dot g" style="margin:0 6px 0 0"></i>${by('gonzalo')}</b><span>Gonzalo · empresas terminadas</span></div>
-  <div class="stat"><b><i class="dot y" style="margin:0 6px 0 0"></i>${by('anibal')}</b><span>Aníbal · empresas terminadas</span></div>`;
+  const s=mstat(TF.m);
+  $('#tstats').innerHTML=`<div class="stat" style="min-width:210px"><b>${s.tot} / ${s.n*5} <span>tareas hechas</span></b><div class="prog" style="margin-top:5px"><i style="width:${Math.round(s.tot/(s.n*5)*100)}%"></i></div></div>
+  <div class="stat"><b>${s.full} / ${s.n}</b><span>Empresas 100% terminadas</span></div>
+  <div class="stat"><b><i class="dot g" style="margin:0 6px 0 0"></i>${s.g}</b><span>Gonzalo · terminadas</span></div>
+  <div class="stat"><b><i class="dot y" style="margin:0 6px 0 0"></i>${s.a}</b><span>Aníbal · terminadas</span></div>`;
+}
+function tVenc(){
+  const v=TV();
+  $('#tvenc').innerHTML=`<div class="vh"><b>Vencimientos de ${plabel(TF.m)}</b>${isLatest()?'<button class="btn sm" data-act="tvenc">Editar</button>':''}</div>
+  <table class="t vt"><thead><tr><th></th>${Object.values(GL).map(l=>`<th>${l}</th>`).join('')}</tr></thead><tbody>
+  ${[['f931','F931'],['sicore','SICORE']].map(([k,l])=>`<tr><td><b>${l}</b></td>${['a','b','c'].map(g=>`<td>${(v[k]||{})[g]?fd(v[k][g]):'<span class="muted">Sin cargar</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 }
 function tMount(){
-  tHead();tBody();tStats();
+  tHead();tBody();tStats();tVenc();
   $('#tq').oninput=e=>{TF.q=e.target.value;tBody()};
   $('#tw').value=TF.who;$('#tw').onchange=e=>{TF.who=e.target.value;tBody()};
   $('#tp').checked=TF.pend;$('#tp').onchange=e=>{TF.pend=e.target.checked;tBody()};
+  $('#tm').onchange=e=>{TF.m=e.target.value;TMODE=false;render()};
   $('#th').onclick=e=>{const t=e.target.closest('[data-s]');if(!t)return;const k=t.dataset.s;if(TF.sk===k)TF.sd=TF.sd==='asc'?'desc':'asc';else{TF.sk=k;TF.sd='asc'}tHead();tBody()};
+}
+function ventModal(k,isNew){
+  const v=(S.tm.months[k]&&S.tm.months[k].venc)||{};
+  const row=(t,l)=>`<tr><td><b>${l}</b></td>${['a','b','c'].map(g=>`<td><input class="inp" type="date" data-v="${t}-${g}" value="${(v[t]||{})[g]||''}" style="width:100%"></td>`).join('')}</tr>`;
+  modal(`<h2>${isNew?`Nuevo mes: ${plabel(k)}`:`Vencimientos de ${plabel(k)}`}</h2><p class="muted small">${isNew?`Se crea ${plabel(k)} con todas las tareas sin marcar. Cargá los vencimientos por terminación de CUIT. Se guardan los últimos 6 meses.`:'Fechas de vencimiento según la terminación del CUIT.'}</p>
+  <table class="t vt"><thead><tr><th></th>${Object.values(GL).map(l=>`<th>${l}</th>`).join('')}</tr></thead><tbody>${row('f931','F931')}${row('sicore','SICORE')}</tbody></table>
+  <div class="mact"><button class="btn" data-act="closem">Cancelar</button><button class="btn primary" data-act="vsave" data-k="${k}" data-new="${isNew?1:''}">${isNew?'Crear mes':'Guardar'}</button></div>`,{wide:true});
 }
 function ownersCard(){
   const n=k=>Object.values(S.tm.owners).filter(x=>x===k).length;
   return `<div class="card pad" style="margin-top:18px"><div class="pagehead" style="margin-bottom:12px"><div><h2 style="margin:0">Empresas por contador</h2><div class="muted small">Definí quién hace cada empresa. Se refleja en el panel de Tareas.</div></div>
   <div class="actions"><span class="chip sent plain">Gonzalo: <b id="oc-gonzalo">${n('gonzalo')}</b></span><span class="chip draft plain">Aníbal: <b id="oc-anibal">${n('anibal')}</b></span><input class="inp" id="os" type="search" placeholder="Buscar empresa…"></div></div>
-  <div class="ownlist"><table class="t"><tbody>${S.tm.companies.map(c=>`<tr data-n="${esc(c.name.toLowerCase())}"><td>${esc(c.name)}</td><td style="width:200px"><select data-own="${c.id}" style="width:100%">${Object.entries(OWN).map(([k,v])=>`<option value="${k}" ${S.tm.owners[c.id]===k?'selected':''}>${v}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div></div>`;
+  <div class="ownlist"><table class="t"><tbody>${S.tm.companies.map(c=>`<tr data-n="${esc(c.name.toLowerCase())}"><td>${esc(c.name)} <span class="muted small">· ${c.cuit}</span></td><td style="width:200px"><select data-own="${c.id}" style="width:100%">${Object.entries(OWN).map(([k,v])=>`<option value="${k}" ${S.tm.owners[c.id]===k?'selected':''}>${v}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table></div></div>`;
 }
 document.addEventListener('change',e=>{
   const s=e.target.closest('[data-own]');if(!s)return;
@@ -625,6 +702,7 @@ function render(){
   if(r.page==='a-task')tMount();
   const os=$('#os');if(os)os.oninput=e=>{const q=e.target.value.toLowerCase();$$('tr[data-n]').forEach(t=>t.style.display=t.dataset.n.includes(q)?'':'none')};
   window.scrollTo(0,0);
+  if(r.page==='a-task'){const c=$('#tcard');window.scrollTo(0,c.getBoundingClientRect().top+window.scrollY-64)}
   const ps=$('#psel');if(ps)ps.onchange=e=>{const b=location.hash.split('?')[0];const q=new URLSearchParams(location.hash.split('?')[1]||'');q.set('p',e.target.value);q.delete('edit');go(b+'?'+q)};
   const as=$('#as');if(as){as.oninput=e=>{clearTimeout(as.t);as.t=setTimeout(()=>{const q=new URLSearchParams(location.hash.split('?')[1]||'');q.set('s',e.target.value);history.replaceState(null,'','#/admin?'+q);const pos=e.target.selectionStart;render();const n=$('#as');n.focus();n.setSelectionRange(pos,pos)},200)}}
   const af=$('#af');if(af)af.onchange=e=>{const q=new URLSearchParams(location.hash.split('?')[1]||'');q.set('f',e.target.value);go('#/admin?'+q)};
@@ -640,13 +718,38 @@ const A={
   demo(el){doLogin(el.dataset.u,'demo1234')},
   tmode(){TMODE=!TMODE;render()},
   tk(el){
-    const id=+el.dataset.id,t=el.dataset.t,o=S.tm.owners[id],d=S.tm.done[id];
+    const id=+el.dataset.id,t=el.dataset.t,o=S.tm.owners[id];
+    if(roMonth())return toast('Es un mes cerrado: solo lectura. Elegí el mes actual para modificar.');
     if(o!==me()&&!TMODE)return toast(`Esta empresa es de ${OWN[o]}. Para cambiarla usá "Modificar estado de tareas de ${OWN[o]}" (arriba a la derecha).`);
-    d[t]=!d[t];save();
-    el.classList.toggle('on',d[t]);el.classList.toggle(o,d[t]);el.textContent=d[t]?'✓':'';el.setAttribute('aria-pressed',d[t]);
-    el.closest('tr').querySelector('td.pr').innerHTML=`<span class="n">${tdone(id)}/5</span><div class="prog"><i style="width:${tdone(id)*20}%"></i></div>`;
+    const d=TD()[id],c=S.tm.companies.find(x=>x.id===id);d[t]=!d[t];save();
+    el.classList.toggle('on',d[t]);el.classList.toggle(o,d[t]);el.innerHTML=cellInner(c,t,d[t]);el.setAttribute('aria-pressed',d[t]);
+    el.closest('tr').querySelector('td.pr').innerHTML=prHTML(tdone(id));
     tHead();tStats();
   },
+  tvenc(){ventModal(TF.m,false)},
+  newmonth(){ventModal(nextMonth(latestM()),true)},
+  vsave(el){
+    const k=el.dataset.k,venc={f931:{},sicore:{}};
+    $$('[data-v]').forEach(i=>{const[t,g]=i.dataset.v.split('-');venc[t][g]=i.value});
+    if(el.dataset.new){
+      const done={};S.tm.companies.forEach(c=>{done[c.id]={};TASKS.forEach(x=>done[c.id][x[0]]=false)});
+      S.tm.months[k]={done,venc};
+      Object.keys(S.tm.months).sort().slice(0,-6).forEach(x=>{S.tm.months[x]=undefined;delete S.tm.months[x]});
+      TF.m=k;TMODE=false;
+    }else S.tm.months[k].venc=venc;
+    save();closeModal();toast(el.dataset.new?`Se creó ${plabel(k)}`:'Vencimientos guardados');render();
+  },
+  thist(){
+    modal(`<h2>Historial de tareas</h2><p class="muted small">Últimos 6 meses. Tocá un mes para ver el detalle.</p><table class="t"><thead><tr><th>Mes</th><th>Tareas hechas</th><th>Empresas terminadas</th><th>Gonzalo</th><th>Aníbal</th><th></th></tr></thead><tbody>
+    ${monthKeys().reverse().map(k=>{const s=mstat(k);return `<tr><td><b>${plabel(k)}</b></td><td>${s.tot}/${s.n*5} (${Math.round(s.tot/(s.n*5)*100)}%)</td><td>${s.full}/${s.n}</td><td>${s.g}</td><td>${s.a}</td><td style="text-align:right"><button class="btn sm" data-act="gomonth" data-k="${k}">Ver</button></td></tr>`}).join('')}</tbody></table><div class="mact"><button class="btn primary" data-act="closem">Cerrar</button></div>`,{wide:true});
+  },
+  gomonth(el){TF.m=el.dataset.k;TMODE=false;closeModal();render()},
+  cohist(el){
+    const id=+el.dataset.id,c=S.tm.companies.find(x=>x.id===id);
+    modal(`<h2>${esc(c.name)}</h2><p class="muted small">CUIT ${c.cuit} · ${OWN[S.tm.owners[id]]}</p><table class="t"><thead><tr><th>Mes</th>${TASKS.map(t=>`<th style="text-align:center">${t[1]}</th>`).join('')}</tr></thead><tbody>
+    ${monthKeys().reverse().map(k=>`<tr><td><b>${plabel(k)}</b></td>${TASKS.map(t=>`<td style="text-align:center">${S.tm.months[k].done[id][t[0]]?'<span class="chip sent plain">✓</span>':'<span class="muted">—</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table><div class="mact"><button class="btn primary" data-act="closem">Cerrar</button></div>`);
+  },
+
   logout(){S.session=null;save();go('#/');render()},
   reset(){if(confirm('¿Reiniciar todos los datos de la demo?')){localStorage.removeItem(KEY);load();G=null;go('#/');render()}},
   save(){if(commit()){toast('Guardado. El contador no fue avisado.');render()}},
