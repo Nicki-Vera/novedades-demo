@@ -201,6 +201,14 @@ table.tm th small{font-weight:400;opacity:.75;display:block}
 table.tm td.cu{width:118px}
 .tmwrap{overflow:visible;max-height:none}
 table.tm th{top:60px}
+h1 .mnav{display:inline-flex;align-items:center;gap:4px;vertical-align:middle}
+h1 .ml{color:var(--g700);min-width:9.5em;text-align:center}
+.mb{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--g700);font-size:20px;line-height:1;padding:0 0 2px;display:grid;place-items:center}
+.mb:hover:not([disabled]){background:var(--g100);border-color:var(--g500)}
+.mb[disabled]{opacity:.3;cursor:not-allowed}
+.tkb .dv{display:flex;justify-content:space-between;align-items:center;padding:0 10px}
+.dd.w{color:#fff;font-size:12px}
+.tkb.on.anibal .dd.w{color:#5a4600}
 h1 .hsel{font:inherit;font-weight:inherit;letter-spacing:inherit;color:var(--g700);border:0;border-bottom:2px dashed var(--g300);border-radius:0;background:transparent;padding:0 22px 0 0;cursor:pointer;field-sizing:content;appearance:none;-webkit-appearance:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%231b6b4a' stroke-width='2'/%3E%3C/svg%3E") right 4px center no-repeat}
 h1 .hsel:hover{border-bottom-color:var(--g600)}
 table.tm{font-size:13px}
@@ -267,18 +275,12 @@ function defVenc(k){
 function normTM(tm){
   const CU={};CO.forEach(c=>CU[c.id]=c.cuit);
   tm.companies.forEach(c=>{if(!c.cuit)c.cuit=CU[c.id]||('30-'+String((c.id*7919311+12345678)%90000000+10000000)+'-'+(c.id*3%10))});
-  if(!tm.months){
-    tm.months={};
-    ['2026-06','2026-07','2026-08','2026-09','2026-10','2026-11'].forEach(k=>{
-      let done;
-      if(k==='2026-11')done=tm.done;
-      else{done={};tm.companies.forEach(c=>{done[c.id]={};['liq','rec','sac','f931','sicore'].forEach(t=>done[c.id][t]=rnd()<.96)})}
-      tm.months[k]={done,venc:defVenc(k)};
-    });
-    tm.done=undefined;
+  if(!tm.months){tm.months={};tm.months[CUR]={done:tm.done};tm.done=undefined}
+  for(let i=-6;i<=0;i++){
+    const k=addM(CUR,i);
+    if(!tm.months[k]){const done={};tm.companies.forEach(c=>{done[c.id]={};['liq','rec','sac','f931','sicore'].forEach(t=>done[c.id][t]=rnd()<.96)});tm.months[k]={done}}
+    if(!tm.months[k].venc)tm.months[k].venc=defVenc(k);
   }
-  const last=Object.keys(tm.months).sort().pop();
-  Object.keys(tm.months).forEach(x=>{if(x!==last)tm.months[x].venc=undefined});
 }
 function seedState(){
   const companies={};
@@ -602,7 +604,14 @@ const OWN={gonzalo:'Gonzalo',anibal:'Aníbal'};
 const GL={a:'CUIT terminado en 0 1 2 3',b:'CUIT terminado en 4 5 6',c:'CUIT terminado en 7 8 9'};
 const me=()=>S.session.id,oth=()=>me()==='gonzalo'?'anibal':'gonzalo';
 const monthKeys=()=>Object.keys(S.tm.months).sort();
-const latestM=()=>monthKeys().pop();
+function addM(k,n){const[y,m]=k.split('-').map(Number),t=y*12+(m-1)+n;return `${Math.floor(t/12)}-${String(t%12+1).padStart(2,'0')}`}
+const MIN_M=addM(CUR,-6),MAX_M=addM(CUR,3);
+const histKeys=()=>monthKeys().filter(k=>k<=CUR&&k>=MIN_M);
+function ensureMonth(k){
+  if(S.tm.months[k])return;
+  const done={};S.tm.companies.forEach(c=>{done[c.id]={};TASKS.forEach(x=>done[c.id][x[0]]=false)});
+  S.tm.months[k]={done,venc:{f931:{},sicore:{}}};save();
+}
 let TMODE=false;const TF={q:'',who:'all',pend:false,sk:'name',sd:'asc',m:null};
 const TD=()=>S.tm.months[TF.m].done;
 const TV=()=>S.tm.months[TF.m].venc||{};
@@ -611,25 +620,24 @@ const grp=c=>{const d=+c.cuit.slice(-1);return d<=3?'a':d<=6?'b':'c'};
 const pad2=n=>String(n).padStart(2,'0');
 const fd=s=>{if(!s)return '—';const[,m,d]=s.split('-');return `${+d}/${+m}`};
 const todayISO=()=>{const d=new Date();return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())};
-const nextMonth=k=>{const[y,m]=k.split('-').map(Number);return m===12?`${y+1}-01`:`${y}-${pad2(m+1)}`};
-const isLatest=()=>TF.m===latestM();
-const roMonth=()=>!isLatest();
-function cellInner(c,k,done){ // fecha de vencimiento solo si esta pendiente
-  if(done)return '✓';
-  if((k==='f931'||k==='sicore')&&isLatest()){const v=(TV()[k]||{})[grp(c)];if(v)return `<span class="dd ${v<todayISO()?'late':''}" title="Vence ${fd(v)}">${fd(v)}</span>`}
+function cellInner(c,k,done){ // fecha de vencimiento: gris si pendiente, blanca junto al check si esta hecha
+  const v=(k==='f931'||k==='sicore')?(TV()[k]||{})[grp(c)]:'';
+  if(done)return v?`<span class="dv"><span class="dd w">${fd(v)}</span><span>✓</span></span>`:'✓';
+  if(v)return `<span class="dd ${v<todayISO()?'late':''}" title="Vence ${fd(v)}">${fd(v)}</span>`;
   return '';
 }
 const prHTML=n=>`<div class="pw"><span class="n">${n}/5</span><div class="prog"><i style="width:${n*20}%"></i></div></div>`;
 function aTask(){
-  if(!TF.m||!S.tm.months[TF.m])TF.m=latestM();
+  if(!TF.m||TF.m<MIN_M||TF.m>MAX_M)TF.m=CUR;
+  ensureMonth(TF.m);
   const o=oth();
-  return `<div class="pagehead" style="margin-bottom:12px"><h1>Tareas de <select id="tm" class="hsel" aria-label="Mes">${monthKeys().reverse().map(k=>`<option value="${k}" ${k===TF.m?'selected':''}>${plabel(k)}</option>`).join('')}</select></h1>
-  <div class="actions"><button class="btn" data-act="newmonth">Comenzar ${plabel(nextMonth(latestM()))}</button><button class="btn" data-act="thist">Historial</button></div></div>
+  return `<div class="pagehead" style="margin-bottom:12px"><h1>Tareas de <span class="mnav"><button class="mb" data-act="mprev" aria-label="Mes anterior" ${TF.m<=MIN_M?'disabled':''}>‹</button><span class="ml">${plabel(TF.m)}</span><button class="mb" data-act="mnext" aria-label="Mes siguiente" ${TF.m>=MAX_M?'disabled':''}>›</button></span></h1>
+  <div class="actions"><button class="btn" data-act="thist">Historial</button></div></div>
   <div class="card" id="tcard"><div class="toolbar tight"><input class="inp" id="tq" type="search" placeholder="Buscar empresa o CUIT…" style="width:190px" value="${esc(TF.q)}">
   <select id="tw"><option value="all">Todas</option><option value="${me()}">Solo mías (${OWN[me()]})</option><option value="${o}">Solo de ${OWN[o]}</option></select>
   <label style="margin:0;display:flex;gap:6px;align-items:center;font-weight:500;font-size:13px"><input type="checkbox" id="tp"> Con pendientes</label>
   <span class="count" id="tc"></span>
-  ${isLatest()?'<button class="btn sm" data-act="tvenc">Editar vencimientos</button>':''}  ${roMonth()?'<span class="chip empty plain">Mes cerrado · solo lectura</span>':`${TMODE?`<span class="chip draft plain">Editando tareas de ${OWN[o]}</span>`:''}<button class="btn sm ${TMODE?'danger':''}" data-act="tmode">${TMODE?`✓ Listo, bloquear tareas de ${OWN[o]}`:`✎ Modificar estado de tareas de ${OWN[o]}`}</button>`}</div>
+  <button class="btn sm" data-act="tvenc">Editar vencimientos</button>${TMODE?`<span class="chip draft plain">Editando tareas de ${OWN[o]}</span>`:''}<button class="btn sm ${TMODE?'danger':''}" data-act="tmode">${TMODE?`✓ Listo, bloquear tareas de ${OWN[o]}`:`✎ Modificar estado de tareas de ${OWN[o]}`}</button></div>
   <div class="gridwrap tmwrap"><table class="grid tm"><thead id="th"></thead><tbody id="tb"></tbody></table></div></div>`;
 }
 function tRows(){
@@ -646,7 +654,7 @@ function tHead(){
 }
 function tBody(){
   const rows=tRows(),d=TD();
-  $('#tb').innerHTML=rows.map(c=>{const o=S.tm.owners[c.id],n=tdone(c.id),lock=roMonth()||(o!==me()&&!TMODE);
+  $('#tb').innerHTML=rows.map(c=>{const o=S.tm.owners[c.id],n=tdone(c.id),lock=o!==me()&&!TMODE;
     return `<tr data-id="${c.id}"><td class="t cn ${o}"><small>${OWN[o]}</small><a href="#" data-act="cohist" data-id="${c.id}">${esc(c.name)}</a></td><td class="t cu">${c.cuit}</td>${TASKS.map(([k,l])=>`<td class="tk"><button class="tkb ${d[c.id][k]?'on '+o:''} ${lock?'lock':''}" data-act="tk" data-id="${c.id}" data-t="${k}" aria-pressed="${!!d[c.id][k]}" aria-label="${esc(c.name)} · ${l}">${cellInner(c,k,d[c.id][k])}</button></td>`).join('')}<td class="t pr">${prHTML(n)}</td></tr>`}).join('')||'<tr><td class="t muted" colspan="8" style="text-align:center;padding:30px">Ninguna empresa coincide.</td></tr>';
   $('#tc').textContent=`${rows.length}/${S.tm.companies.length}`;
 }
@@ -660,15 +668,14 @@ function tMount(){
   $('#tq').oninput=e=>{TF.q=e.target.value;tBody()};
   $('#tw').value=TF.who;$('#tw').onchange=e=>{TF.who=e.target.value;tBody()};
   $('#tp').checked=TF.pend;$('#tp').onchange=e=>{TF.pend=e.target.checked;tBody()};
-  $('#tm').onchange=e=>{TF.m=e.target.value;TMODE=false;render()};
   $('#th').onclick=e=>{const t=e.target.closest('[data-s]');if(!t)return;const k=t.dataset.s;if(TF.sk===k)TF.sd=TF.sd==='asc'?'desc':'asc';else{TF.sk=k;TF.sd='asc'}tHead();tBody()};
 }
-function ventModal(k,isNew){
-  const v=(S.tm.months[k]&&S.tm.months[k].venc)||{};
+function ventModal(k){
+  const v=S.tm.months[k].venc||{},has=['f931','sicore'].some(t=>Object.values(v[t]||{}).some(Boolean));
   const row=g=>`<tr><td><b>${GL[g]}</b></td>${['f931','sicore'].map(t=>`<td><input class="inp" type="date" data-v="${t}-${g}" value="${(v[t]||{})[g]||''}" style="width:100%"></td>`).join('')}</tr>`;
-  modal(`<h2>${isNew?`Comenzar ${plabel(k)}`:`Vencimientos de ${plabel(k)}`}</h2>${isNew?'<p class="muted small">Cargá los vencimientos por terminación de CUIT. Las tareas arrancan sin marcar.</p>':''}
+  modal(`<h2>Vencimientos de ${plabel(k)}</h2>
   <table class="t vt"><thead><tr><th></th><th>F931</th><th>SICORE</th></tr></thead><tbody>${['a','b','c'].map(row).join('')}</tbody></table>
-  <div class="mact"><button class="btn" data-act="closem">Cancelar</button><button class="btn primary" data-act="vsave" data-k="${k}" data-new="${isNew?1:''}">${isNew?'Agregar vencimientos':'Guardar'}</button></div>`);
+  <div class="mact"><button class="btn" data-act="closem">Cancelar</button><button class="btn primary" data-act="vsave" data-k="${k}">${has?'Guardar cambios':'Agregar vencimientos'}</button></div>`,{wide:true});
 }
 function ownersCard(){
   const n=k=>Object.values(S.tm.owners).filter(x=>x===k).length;
@@ -709,36 +716,29 @@ const A={
   tmode(){TMODE=!TMODE;render()},
   tk(el){
     const id=+el.dataset.id,t=el.dataset.t,o=S.tm.owners[id];
-    if(roMonth())return toast('Es un mes cerrado: solo lectura. Elegí el mes actual para modificar.');
     if(o!==me()&&!TMODE)return toast(`Esta empresa es de ${OWN[o]}. Para cambiarla usá "Modificar estado de tareas de ${OWN[o]}" (arriba a la derecha).`);
     const d=TD()[id],c=S.tm.companies.find(x=>x.id===id);d[t]=!d[t];save();
     el.classList.toggle('on',d[t]);el.classList.toggle(o,d[t]);el.innerHTML=cellInner(c,t,d[t]);el.setAttribute('aria-pressed',d[t]);
     el.closest('tr').querySelector('td.pr').innerHTML=prHTML(tdone(id));
     tHead();
   },
-  tvenc(){ventModal(TF.m,false)},
-  newmonth(){ventModal(nextMonth(latestM()),true)},
+  tvenc(){ventModal(TF.m)},
+  mprev(){if(TF.m>MIN_M){TF.m=addM(TF.m,-1);TMODE=false;render()}},
+  mnext(){if(TF.m<MAX_M){TF.m=addM(TF.m,1);TMODE=false;render()}},
   vsave(el){
     const k=el.dataset.k,venc={f931:{},sicore:{}};
     $$('[data-v]').forEach(i=>{const[t,g]=i.dataset.v.split('-');venc[t][g]=i.value});
-    if(el.dataset.new){
-      const done={};S.tm.companies.forEach(c=>{done[c.id]={};TASKS.forEach(x=>done[c.id][x[0]]=false)});
-      Object.values(S.tm.months).forEach(m=>{m.venc=undefined});
-      S.tm.months[k]={done,venc};
-      Object.keys(S.tm.months).sort().slice(0,-6).forEach(x=>{S.tm.months[x]=undefined;delete S.tm.months[x]});
-      TF.m=k;TMODE=false;
-    }else S.tm.months[k].venc=venc;
-    save();closeModal();toast(el.dataset.new?`Se creó ${plabel(k)}`:'Vencimientos guardados');render();
+    S.tm.months[k].venc=venc;save();closeModal();toast('Vencimientos guardados');render();
   },
   thist(){
     modal(`<h2>Historial de tareas</h2><p class="muted small">Últimos 6 meses. Tocá un mes para ver el detalle.</p><table class="t"><thead><tr><th>Mes</th><th>Tareas hechas</th><th>Empresas terminadas</th><th>Gonzalo</th><th>Aníbal</th><th></th></tr></thead><tbody>
-    ${monthKeys().reverse().map(k=>{const s=mstat(k);return `<tr><td><b>${plabel(k)}</b></td><td>${s.tot}/${s.n*5} (${Math.round(s.tot/(s.n*5)*100)}%)</td><td>${s.full}/${s.n}</td><td>${s.g}</td><td>${s.a}</td><td style="text-align:right"><button class="btn sm" data-act="gomonth" data-k="${k}">Ver</button></td></tr>`}).join('')}</tbody></table><div class="mact"><button class="btn primary" data-act="closem">Cerrar</button></div>`,{wide:true});
+    ${histKeys().reverse().map(k=>{const s=mstat(k);return `<tr><td><b>${plabel(k)}</b></td><td>${s.tot}/${s.n*5} (${Math.round(s.tot/(s.n*5)*100)}%)</td><td>${s.full}/${s.n}</td><td>${s.g}</td><td>${s.a}</td><td style="text-align:right"><button class="btn sm" data-act="gomonth" data-k="${k}">Ver</button></td></tr>`}).join('')}</tbody></table><div class="mact"><button class="btn primary" data-act="closem">Cerrar</button></div>`,{wide:true});
   },
   gomonth(el){TF.m=el.dataset.k;TMODE=false;closeModal();render()},
   cohist(el){
     const id=+el.dataset.id,c=S.tm.companies.find(x=>x.id===id);
     modal(`<h2>${esc(c.name)}</h2><p class="muted small">CUIT ${c.cuit} · ${OWN[S.tm.owners[id]]}</p><table class="t"><thead><tr><th>Mes</th>${TASKS.map(t=>`<th style="text-align:center">${t[1]}</th>`).join('')}</tr></thead><tbody>
-    ${monthKeys().reverse().map(k=>`<tr><td><b>${plabel(k)}</b></td>${TASKS.map(t=>`<td style="text-align:center">${S.tm.months[k].done[id][t[0]]?'<span class="chip sent plain">✓</span>':'<span class="muted">—</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table><div class="mact"><button class="btn primary" data-act="closem">Cerrar</button></div>`);
+    ${histKeys().reverse().map(k=>`<tr><td><b>${plabel(k)}</b></td>${TASKS.map(t=>`<td style="text-align:center">${S.tm.months[k].done[id][t[0]]?'<span class="chip sent plain">✓</span>':'<span class="muted">—</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table><div class="mact"><button class="btn primary" data-act="closem">Cerrar</button></div>`);
   },
 
   logout(){S.session=null;save();go('#/');render()},
